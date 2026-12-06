@@ -30,4 +30,4 @@ jobs:
 
       - name: Run tests
         working-directory: letnum_back
-        run: pytest -v
+        run: python -m pytest -v
