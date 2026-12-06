@@ -1,0 +1,701 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "LetterNumbers API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/v1/alphabet": {
+      "get": {
+        "tags": [
+          "calc"
+        ],
+        "summary": "Get Alphabet",
+        "operationId": "get_alphabet_api_v1_alphabet_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AlphabetItem"
+                  },
+                  "type": "array",
+                  "title": "Response Get Alphabet Api V1 Alphabet Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calc/word": {
+      "post": {
+        "tags": [
+          "calc"
+        ],
+        "summary": "Calc Word",
+        "operationId": "calc_word_api_v1_calc_word_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WordCalcRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WordCalcResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calc/expression": {
+      "post": {
+        "tags": [
+          "calc"
+        ],
+        "summary": "Calc Expression",
+        "operationId": "calc_expression_api_v1_calc_expression_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpressionCalcRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpressionCalcResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calc/number-op": {
+      "post": {
+        "tags": [
+          "calc"
+        ],
+        "summary": "Calc Number Op",
+        "operationId": "calc_number_op_api_v1_calc_number_op_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NumberOpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberOpResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/history/calculations": {
+      "get": {
+        "tags": [
+          "history"
+        ],
+        "summary": "Get Calculations",
+        "operationId": "get_calculations_api_v1_history_calculations_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CalculationHistoryItem"
+                  },
+                  "title": "Response Get Calculations Api V1 History Calculations Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/history/words": {
+      "get": {
+        "tags": [
+          "history"
+        ],
+        "summary": "Get Words",
+        "operationId": "get_words_api_v1_history_words_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WordHistoryItem"
+                  },
+                  "title": "Response Get Words Api V1 History Words Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AlphabetItem": {
+        "properties": {
+          "letter": {
+            "type": "string",
+            "title": "Letter"
+          },
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "letter",
+          "value"
+        ],
+        "title": "AlphabetItem"
+      },
+      "CalculationHistoryItem": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "expression": {
+            "type": "string",
+            "title": "Expression"
+          },
+          "breakdown": {
+            "type": "string",
+            "title": "Breakdown"
+          },
+          "result": {
+            "type": "string",
+            "title": "Result"
+          },
+          "operation_type": {
+            "type": "string",
+            "title": "Operation Type"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "parent_id",
+          "expression",
+          "breakdown",
+          "result",
+          "operation_type",
+          "created_at"
+        ],
+        "title": "CalculationHistoryItem"
+      },
+      "ExpressionCalcRequest": {
+        "properties": {
+          "expression": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Expression",
+            "examples": [
+              "Саша + Маша"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "expression"
+        ],
+        "title": "ExpressionCalcRequest"
+      },
+      "ExpressionCalcResponse": {
+        "properties": {
+          "calculation_id": {
+            "type": "integer",
+            "title": "Calculation Id"
+          },
+          "expression": {
+            "type": "string",
+            "title": "Expression"
+          },
+          "breakdown": {
+            "type": "string",
+            "title": "Breakdown"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Result"
+          },
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/WordBreakdownItem"
+            },
+            "type": "array",
+            "title": "Words"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "calculation_id",
+          "expression",
+          "breakdown",
+          "result",
+          "words",
+          "created_at"
+        ],
+        "title": "ExpressionCalcResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "NumberOpRequest": {
+        "properties": {
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Value",
+            "examples": [
+              89
+            ]
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "add",
+              "sub",
+              "mul",
+              "div",
+              "pow",
+              "mod",
+              "digit_sum",
+              "is_even",
+              "is_prime"
+            ],
+            "title": "Operation",
+            "examples": [
+              "add"
+            ]
+          },
+          "operand": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operand",
+            "examples": [
+              11
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "operation"
+        ],
+        "title": "NumberOpRequest"
+      },
+      "NumberOpResponse": {
+        "properties": {
+          "calculation_id": {
+            "type": "integer",
+            "title": "Calculation Id"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "expression": {
+            "type": "string",
+            "title": "Expression"
+          },
+          "breakdown": {
+            "type": "string",
+            "title": "Breakdown"
+          },
+          "operation_type": {
+            "type": "string",
+            "title": "Operation Type"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              }
+            ],
+            "title": "Result"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "calculation_id",
+          "parent_id",
+          "expression",
+          "breakdown",
+          "operation_type",
+          "result",
+          "created_at"
+        ],
+        "title": "NumberOpResponse"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "WordBreakdownItem": {
+        "properties": {
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "raw": {
+            "type": "string",
+            "title": "Raw"
+          },
+          "letter_values": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Letter Values"
+          },
+          "weight": {
+            "type": "integer",
+            "title": "Weight"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          }
+        },
+        "type": "object",
+        "required": [
+          "word",
+          "raw",
+          "letter_values",
+          "weight",
+          "position"
+        ],
+        "title": "WordBreakdownItem"
+      },
+      "WordCalcRequest": {
+        "properties": {
+          "word": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Word",
+            "examples": [
+              "Саша"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "word"
+        ],
+        "title": "WordCalcRequest"
+      },
+      "WordCalcResponse": {
+        "properties": {
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "letter_values": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Letter Values"
+          },
+          "weight": {
+            "type": "integer",
+            "title": "Weight"
+          },
+          "breakdown": {
+            "type": "string",
+            "title": "Breakdown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "word",
+          "letter_values",
+          "weight",
+          "breakdown"
+        ],
+        "title": "WordCalcResponse"
+      },
+      "WordHistoryItem": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "weight": {
+            "type": "integer",
+            "title": "Weight"
+          },
+          "length": {
+            "type": "integer",
+            "title": "Length"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "word",
+          "weight",
+          "length",
+          "count",
+          "created_at"
+        ],
+        "title": "WordHistoryItem"
+      }
+    }
+  }
+}
