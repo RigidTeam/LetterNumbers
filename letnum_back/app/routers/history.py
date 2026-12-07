@@ -1,18 +1,59 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Query
+import os
 
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
+
+from app.database import get_db, list_calculations, list_words
 from app.mocks import v1 as mocks_v1
 from app.schemas import CalculationHistoryItem, WordHistoryItem
 
 router = APIRouter(prefix="/api/v1/history", tags=["history"])
 
 
+def _use_mocks() -> bool:
+    return os.getenv("USE_MOCKS", "").lower() in ("1", "true", "yes")
+
+
 @router.get("/calculations", response_model=list[CalculationHistoryItem])
-def get_calculations(limit: int = Query(default=50, ge=1, le=500)) -> list[CalculationHistoryItem]:
-    return mocks_v1.mock_calculations(limit)
+def get_calculations(
+    limit: int = Query(default=50, ge=1, le=500),
+    db: Session = Depends(get_db),
+) -> list[CalculationHistoryItem]:
+    if _use_mocks():
+        return mocks_v1.mock_calculations(limit)
+    rows = list_calculations(db, limit=limit)
+    return [
+        CalculationHistoryItem(
+            id=r.id,
+            parent_id=r.parent_id,
+            expression=r.expression,
+            breakdown=r.breakdown,
+            result=r.result_value,
+            operation_type=r.operation_type,
+            created_at=r.created_at,
+        )
+        for r in rows
+    ]
 
 
 @router.get("/words", response_model=list[WordHistoryItem])
-def get_words(limit: int = Query(default=100, ge=1, le=1000)) -> list[WordHistoryItem]:
-    return mocks_v1.mock_words(limit)
+def get_words(
+    limit: int = Query(default=100, ge=1, le=1000),
+    db: Session = Depends(get_db),
+) -> list[WordHistoryItem]:
+    if _use_mocks():
+        return mocks_v1.mock_words(limit)
+    rows = list_words(db, limit=limit)
+    return [
+        WordHistoryItem(
+            id=r.id,
+            word=r.word,
+            weight=r.weight,
+            length=r.length,
+            count=r.count,
+            created_at=r.created_at,
+        )
+        for r in rows
+    ]
