@@ -1,0 +1,61 @@
+from __future__ import annotations
+
+import os
+from typing import Any
+
+import httpx
+
+API_BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8000/api/v1").rstrip("/")
+_TIMEOUT = 10.0
+
+
+class ApiError(RuntimeError):
+    """Ошибка обращения к API или валидации на сервере."""
+
+
+def _request(method: str, path: str, **kwargs: Any) -> Any:
+    try:
+        resp = httpx.request(method, f"{API_BASE_URL}{path}", timeout=_TIMEOUT, **kwargs)
+    except httpx.HTTPError as exc:
+        raise ApiError(f"Не удалось связаться с сервером API ({API_BASE_URL}): {exc}") from exc
+
+    if resp.status_code >= 400:
+        try:
+            detail = resp.json().get("detail", resp.text)
+        except ValueError:
+            detail = resp.text
+        raise ApiError(str(detail))
+
+    return resp.json()
+
+
+def get_alphabet() -> list[dict[str, Any]]:
+    return _request("GET", "/alphabet")
+
+
+def calculate_expression(expression: str) -> dict[str, Any]:
+    return _request("POST", "/calc/expression", json={"expression": expression})
+
+
+def apply_number_operation(
+    *,
+    parent_id: int | None,
+    value: int | float,
+    operation: str,
+    operand: int | float | None = None,
+) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "parent_id": parent_id,
+        "value": value,
+        "operation": operation,
+        "operand": operand,
+    }
+    return _request("POST", "/calc/number-op", json=payload)
+
+
+def get_calculations(limit: int = 50) -> list[dict[str, Any]]:
+    return _request("GET", "/history/calculations", params={"limit": limit})
+
+
+def get_words(limit: int = 100) -> list[dict[str, Any]]:
+    return _request("GET", "/history/words", params={"limit": limit})
