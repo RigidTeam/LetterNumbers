@@ -1,0 +1,29 @@
+changelog:
+  exclude:
+    labels:
+      - ignore-for-release
+      - docs
+      - chore
+  categories:
+    - title: Core
+      labels:
+        - core
+    - title: Database & SQL
+      labels:
+        - sql
+    - title: Interface (UI)
+      labels:
+        - ui
+    - title: Data Flow & Analytics
+      labels:
+        - data-flow
+        - analytics
+    - title: Bug Fixes
+      labels:
+        - bug
+    - title: Setup & CI
+      labels:
+        - setup
+    - title: Other Changes
+      labels:
+        - "*"
