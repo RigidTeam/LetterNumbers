@@ -1,0 +1,50 @@
+@startuml
+title Буквоцифры · Диаграмма прецедентов
+
+left to right direction
+skinparam defaultFontName Arial
+skinparam defaultFontColor #172D44
+skinparam titleFontSize 22
+skinparam shadowing false
+skinparam rectangleBackgroundColor #FFFFFF
+skinparam rectangleBorderColor #66839D
+skinparam usecaseBackgroundColor #E8F2FA
+skinparam usecaseBorderColor #66839D
+skinparam actorBorderColor #47647E
+skinparam arrowColor #47647E
+skinparam nodesep 16
+
+actor "Пользователь" as User
+
+rectangle "Веб-приложение «Буквоцифры»" {
+  usecase "Вычислить значение слова\nили выражения" as Calculate
+  usecase "Выполнить операцию\nнад результатом" as ApplyOperation
+  usecase "Посмотреть значения\nбукв алфавита" as ViewAlphabet
+  usecase "Посмотреть историю\nвычислений" as ViewHistory
+  usecase "Посмотреть базу слов" as ViewWords
+  usecase "Посмотреть статистику\nи графики по словам" as ViewAnalytics
+
+  usecase "Загрузить слова из\nфайла TXT или CSV" as ImportWords <<план>> #FFF4E1
+  usecase "Найти слова с одинаковым\nчисловым значением" as FindWords <<план>> #FFF4E1
+  usecase "Фильтровать и сортировать\nсписок слов" as FilterWords <<план>> #FFF4E1
+  usecase "Выгрузить выборку слов\nили историю в CSV" as ExportCsv <<план>> #FFF4E1
+  usecase "Войти в систему" as SignIn <<план>> #FFF4E1
+}
+
+User -- Calculate
+User -- ApplyOperation
+User -- ViewAlphabet
+User -- ViewHistory
+User -- ViewWords
+User -- ViewAnalytics
+User -- ImportWords
+User -- FindWords
+User -- SignIn
+
+ExportCsv .[norank].> ViewHistory : <<extend>>
+ExportCsv .[norank].> ViewWords : <<extend>>
+FilterWords .[norank].> ViewWords : <<extend>>
+
+ViewHistory -[hidden]-> ExportCsv
+ViewWords -[hidden]-> FilterWords
+@enduml
