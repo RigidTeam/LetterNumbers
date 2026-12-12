@@ -41,11 +41,12 @@ def get_calculations(
 @router.get("/words", response_model=list[WordHistoryItem])
 def get_words(
     limit: int = Query(default=100, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
 ) -> list[WordHistoryItem]:
     if _use_mocks():
-        return mocks_v1.mock_words(limit)
-    rows = list_words(db, limit=limit)
+        return mocks_v1.mock_words(limit, offset=offset)
+    rows = list_words(db, limit=limit, offset=offset)
     return [
         WordHistoryItem(
             id=r.id,

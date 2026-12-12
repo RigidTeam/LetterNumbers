@@ -13,6 +13,7 @@ from api_client import (
     ApiError,
     apply_number_operation,
     calculate_expression,
+    get_all_words,
     get_alphabet,
     get_calculations,
     get_words,
@@ -194,9 +195,10 @@ with right:
 
     with tab_analytics:
         st.subheader("Аналитика по базе слов")
+        st.caption("Метрики весов считаются по уникальным словам, частоты букв — с учётом повторений.")
 
         try:
-            words_raw = get_words(limit=1000)  # берём максимум, разрешённый API
+            words_raw = get_all_words()
         except ApiError as err:
             words_raw = []
             st.warning(str(err))

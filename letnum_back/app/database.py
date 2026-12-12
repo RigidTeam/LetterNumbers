@@ -167,6 +167,6 @@ def list_calculations(db: Session, limit: int = 50) -> list[Calculation]:
     return list(db.scalars(stmt).all())
 
 
-def list_words(db: Session, limit: int = 100) -> list[Word]:
-    stmt = select(Word).order_by(Word.count.desc(), Word.id.desc()).limit(limit)
+def list_words(db: Session, limit: int = 100, offset: int = 0) -> list[Word]:
+    stmt = select(Word).order_by(Word.count.desc(), Word.id.desc()).offset(offset).limit(limit)
     return list(db.scalars(stmt).all())
