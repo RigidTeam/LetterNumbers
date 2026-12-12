@@ -40,12 +40,22 @@ def weight_histogram(df: pd.DataFrame, bins: int = 20) -> pd.DataFrame:
     if df.empty:
         return pd.DataFrame(columns=["Диапазон", "Количество слов"])
 
-    cut = pd.cut(df["weight"], bins=bins, include_lowest=True)
+    min_w = int(df["weight"].min())
+    max_w = int(df["weight"].max())
+    if min_w == max_w:
+        return pd.DataFrame([{"Диапазон": str(min_w), "Количество слов": int(len(df))}])
+
+    actual_bins = max(1, min(bins, int(df["weight"].nunique()), max_w - min_w))
+    cut = pd.cut(df["weight"], bins=actual_bins, include_lowest=True)
     counts = cut.value_counts().sort_index()
 
     rows = [
         {
-            "Диапазон": f"{int(interval.left)}–{int(interval.right)}",
+            "Диапазон": (
+                str(round(interval.left))
+                if round(interval.left) == round(interval.right)
+                else f"{int(interval.left)}–{int(interval.right)}"
+            ),
             "Количество слов": int(cnt),
         }
         for interval, cnt in counts.items()
