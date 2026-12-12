@@ -89,3 +89,34 @@ class WordHistoryItem(BaseModel):
     length: int
     count: int
     created_at: datetime
+
+
+# --- аутентификация ---------------------------------------------------------
+
+class Credentials(BaseModel):
+    username: str = Field(..., min_length=3, max_length=32, examples=["ivan"])
+    password: str = Field(..., min_length=8, max_length=128, examples=["пароль-не-короче-8"])
+
+
+class UserPublic(BaseModel):
+    id: int
+    username: str
+    created_at: datetime
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    expires_in: int = Field(..., description="Срок жизни токена в секундах")
+
+
+# --- загрузка данных --------------------------------------------------------
+
+class IngestRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=2_000_000)
+
+
+class IngestResponse(BaseModel):
+    total_words: int = Field(..., description="Русских слов обработано (с повторами)")
+    new_words: int = Field(..., description="Уникальных слов, добавленных в базу впервые")
+    skipped_tokens: int = Field(..., description="Отброшено при очистке: латиница, числа, мусор")

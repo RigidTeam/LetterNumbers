@@ -17,6 +17,11 @@
 
 Файл локальной БД хранится в `letnum_db/letnum.db` (исключен из Git через `.gitignore`), путь переопределяется переменной окружения `DATABASE_URL`.
 
+## Дополнение (ADR-003)
+
+Добавлена таблица `users` (`id`, `username` UNIQUE, `password_hash`, `created_at`), а в `calculations` колонка
+`user_id` (FK на `users.id`, `ON DELETE CASCADE`), чтобы у каждого пользователя была своя история. Подробности в [ADR-003](003-auth-and-ingest.md).
+
 ## Технические нюансы
 
 Встроенная функция `LOWER()` в SQLite не обрабатывает кириллицу. Поэтому все слова приводятся к нижнему регистру (`word.strip().lower()`) на стороне Python до записи и поиска в БД.

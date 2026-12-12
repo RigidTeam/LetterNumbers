@@ -5,7 +5,8 @@ import os
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.database import get_db, save_expression_calculation, save_number_operation
+from app.database import User, get_db, save_expression_calculation, save_number_operation
+from app.deps import get_current_user
 from app.mocks import v1 as mocks_v1
 from app.schemas import (
     AlphabetItem,
@@ -47,6 +48,7 @@ def calc_word(payload: WordCalcRequest) -> WordCalcResponse:
 def calc_expression(
     payload: ExpressionCalcRequest,
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ) -> ExpressionCalcResponse:
     if _use_mocks():
         return mocks_v1.mock_expression_calc(payload.expression)
@@ -61,6 +63,7 @@ def calc_expression(
         breakdown=evaluated["breakdown"],
         result=evaluated["result"],
         words=evaluated["words"],
+        user_id=user.id,
     )
     return ExpressionCalcResponse(
         calculation_id=saved.id,
@@ -76,6 +79,7 @@ def calc_expression(
 def calc_number_op(
     payload: NumberOpRequest,
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ) -> NumberOpResponse:
     if _use_mocks():
         return mocks_v1.mock_number_op(payload)
@@ -93,6 +97,7 @@ def calc_number_op(
         breakdown=evaluated["breakdown"],
         operation_type=evaluated["operation_type"],
         result=evaluated["result"],
+        user_id=user.id,
     )
     return NumberOpResponse(
         calculation_id=saved.id,

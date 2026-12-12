@@ -7,8 +7,9 @@
 * Бэкенд и API: Python, FastAPI, Pydantic (документация OpenAPI в `/docs`)
 * Интерфейс и графики: Streamlit (`httpx`)
 * База данных: SQLite и SQLAlchemy
+* Аутентификация: JWT (PyJWT), пароли хранятся в виде PBKDF2-хешей
 
-Архитектурные решения описаны в [docs/adr/001-tech-stack.md](docs/adr/001-tech-stack.md) и [docs/adr/002-db-schema.md](docs/adr/002-db-schema.md).
+Архитектурные решения описаны в [docs/adr/001-tech-stack.md](docs/adr/001-tech-stack.md), [docs/adr/002-db-schema.md](docs/adr/002-db-schema.md) и [docs/adr/003-auth-and-ingest.md](docs/adr/003-auth-and-ingest.md).
 
 UML-диаграммы: [диаграмма классов](docs/uml/class-diagram.svg) и [диаграмма прецедентов](docs/uml/use-case-diagram.svg) (исходники в `docs/uml/`).
 
@@ -44,3 +45,12 @@ UML-диаграммы: [диаграмма классов](docs/uml/class-diagr
    cd letnum_back
    python -m pytest -v
    ```
+
+## Вход в систему и загрузка слов
+
+* При первом запуске откройте интерфейс и зарегистрируйтесь на вкладке «Регистрация». История вычислений у каждого пользователя своя.
+* Токены подписываются ключом из переменной окружения `SECRET_KEY` (в PowerShell: `$env:SECRET_KEY="любая-длинная-строка"` перед запуском `uvicorn`).
+  Если её не задать, ключ генерируется при каждом запуске сервера, и после перезапуска нужно входить заново.
+  Срок жизни токена задаётся `ACCESS_TOKEN_EXPIRE_MINUTES` (по умолчанию 60).
+* Вкладка «Загрузка данных» принимает `.txt` / `.csv` или вставленный текст: слова очищаются, получают вес и пакетно записываются в таблицу `words`.
+* Если у вас остался файл `letnum_db/letnum.db` от прошлой версии, он обновится сам. Старые вычисления в истории пользователей не покажутся.

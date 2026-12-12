@@ -13,28 +13,69 @@ class ApiError(RuntimeError):
     """Ошибка обращения к API или валидации на сервере."""
 
 
-def _request(method: str, path: str, **kwargs: Any) -> Any:
+class AuthError(ApiError):
+    """Сервер ответил 401: нет входа, токен просрочен или неверный логин/пароль."""
+
+
+def _error_text(resp: httpx.Response) -> str:
     try:
-        resp = httpx.request(method, f"{API_BASE_URL}{path}", timeout=_TIMEOUT, **kwargs)
+        detail = resp.json().get("detail", resp.text)
+    except (ValueError, AttributeError):
+        return resp.text
+    if isinstance(detail, list):  # ошибки валидации FastAPI приходят списком
+        return "; ".join(str(item.get("msg", item)) if isinstance(item, dict) else str(item) for item in detail)
+    return str(detail)
+
+
+def _request(
+    method: str,
+    path: str,
+    *,
+    token: str | None = None,
+    timeout: float = _TIMEOUT,
+    **kwargs: Any,
+) -> Any:
+    # Токен передаём аргументом, а не храним в модуле: модуль общий для всех
+    # пользователей Streamlit, и глобальный токен перемешал бы их сессии.
+    if token:
+        kwargs["headers"] = {**kwargs.get("headers", {}), "Authorization": f"Bearer {token}"}
+    try:
+        resp = httpx.request(method, f"{API_BASE_URL}{path}", timeout=timeout, **kwargs)
     except httpx.HTTPError as exc:
         raise ApiError(f"Не удалось связаться с сервером API ({API_BASE_URL}): {exc}") from exc
 
+    if resp.status_code == 401:
+        raise AuthError(_error_text(resp))
     if resp.status_code >= 400:
-        try:
-            detail = resp.json().get("detail", resp.text)
-        except ValueError:
-            detail = resp.text
-        raise ApiError(str(detail))
+        raise ApiError(_error_text(resp))
 
     return resp.json()
+
+
+# --- аутентификация ---------------------------------------------------------
+
+
+def register(username: str, password: str) -> dict[str, Any]:
+    return _request("POST", "/auth/register", json={"username": username, "password": password})
+
+
+def login(username: str, password: str) -> dict[str, Any]:
+    return _request("POST", "/auth/login", json={"username": username, "password": password})
+
+
+def get_me(*, token: str | None) -> dict[str, Any]:
+    return _request("GET", "/auth/me", token=token)
+
+
+# --- расчёты и история ------------------------------------------------------
 
 
 def get_alphabet() -> list[dict[str, Any]]:
     return _request("GET", "/alphabet")
 
 
-def calculate_expression(expression: str) -> dict[str, Any]:
-    return _request("POST", "/calc/expression", json={"expression": expression})
+def calculate_expression(expression: str, *, token: str | None = None) -> dict[str, Any]:
+    return _request("POST", "/calc/expression", token=token, json={"expression": expression})
 
 
 def apply_number_operation(
@@ -43,6 +84,7 @@ def apply_number_operation(
     value: int | float,
     operation: str,
     operand: int | float | None = None,
+    token: str | None = None,
 ) -> dict[str, Any]:
     payload: dict[str, Any] = {
         "parent_id": parent_id,
@@ -50,24 +92,32 @@ def apply_number_operation(
         "operation": operation,
         "operand": operand,
     }
-    return _request("POST", "/calc/number-op", json=payload)
+    return _request("POST", "/calc/number-op", token=token, json=payload)
 
 
-def get_calculations(limit: int = 50) -> list[dict[str, Any]]:
-    return _request("GET", "/history/calculations", params={"limit": limit})
+def get_calculations(limit: int = 50, *, token: str | None = None) -> list[dict[str, Any]]:
+    return _request("GET", "/history/calculations", token=token, params={"limit": limit})
 
 
-def get_words(limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
-    return _request("GET", "/history/words", params={"limit": limit, "offset": offset})
+def get_words(limit: int = 100, offset: int = 0, *, token: str | None = None) -> list[dict[str, Any]]:
+    return _request("GET", "/history/words", token=token, params={"limit": limit, "offset": offset})
 
 
-def get_all_words(batch_size: int = 1000) -> list[dict[str, Any]]:
+def get_all_words(batch_size: int = 1000, *, token: str | None = None) -> list[dict[str, Any]]:
     all_rows: list[dict[str, Any]] = []
     offset = 0
     while True:
-        chunk = get_words(limit=batch_size, offset=offset)
+        chunk = get_words(limit=batch_size, offset=offset, token=token)
         all_rows.extend(chunk)
         if len(chunk) < batch_size:
             break
         offset += batch_size
     return all_rows
+
+
+# --- загрузка данных --------------------------------------------------------
+
+
+def ingest_text(text: str, *, token: str | None = None) -> dict[str, Any]:
+    """Отправляет часть текста на очистку и запись слов в БД."""
+    return _request("POST", "/ingest/text", token=token, json={"text": text}, timeout=60.0)
