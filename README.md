@@ -10,6 +10,8 @@
 
 Архитектурные решения описаны в [docs/adr/001-tech-stack.md](docs/adr/001-tech-stack.md) и [docs/adr/002-db-schema.md](docs/adr/002-db-schema.md).
 
+[UML-диаграммы и проверка сценария вычисления](docs/uml/README.md).
+
 ## Структура репозитория
 
 * `letnum_back/`: API, версионируемые моки (`app/mocks/v1.py`), бизнес-логика, работа с БД и тесты
