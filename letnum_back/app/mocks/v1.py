@@ -72,9 +72,9 @@ def mock_calculations(limit: int) -> list[CalculationHistoryItem]:
     return items[:limit]
 
 
-def mock_words(limit: int) -> list[WordHistoryItem]:
+def mock_words(limit: int, offset: int = 0) -> list[WordHistoryItem]:
     items = [
         WordHistoryItem(id=1, word="саша", weight=47, length=4, count=1, created_at=_NOW),
         WordHistoryItem(id=2, word="маша", weight=42, length=4, count=1, created_at=_NOW),
     ]
-    return items[:limit]
+    return items[offset : offset + limit]

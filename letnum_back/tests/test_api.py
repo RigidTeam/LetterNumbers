@@ -58,6 +58,9 @@ def test_full_sprint1_flow(client: TestClient):
 
     words = client.get("/api/v1/history/words").json()
     assert {w["word"] for w in words} == {"саша", "маша"}
+    words_page2 = client.get("/api/v1/history/words", params={"limit": 1, "offset": 1}).json()
+    assert len(words_page2) == 1
+    assert words_page2[0]["word"] != words[0]["word"]
 
 
 def test_invalid_expression_returns_422(client: TestClient):

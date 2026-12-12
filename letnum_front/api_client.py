@@ -57,5 +57,17 @@ def get_calculations(limit: int = 50) -> list[dict[str, Any]]:
     return _request("GET", "/history/calculations", params={"limit": limit})
 
 
-def get_words(limit: int = 100) -> list[dict[str, Any]]:
-    return _request("GET", "/history/words", params={"limit": limit})
+def get_words(limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
+    return _request("GET", "/history/words", params={"limit": limit, "offset": offset})
+
+
+def get_all_words(batch_size: int = 1000) -> list[dict[str, Any]]:
+    all_rows: list[dict[str, Any]] = []
+    offset = 0
+    while True:
+        chunk = get_words(limit=batch_size, offset=offset)
+        all_rows.extend(chunk)
+        if len(chunk) < batch_size:
+            break
+        offset += batch_size
+    return all_rows
