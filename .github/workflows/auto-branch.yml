@@ -1,0 +1,68 @@
+name: Auto-create branch for new Issue
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  create-branch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Create branch and comment on Issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
+          REPO: ${{ github.repository }}
+        run: |
+          BRANCH_NAME=$(python3 - <<'PY'
+          import os, re
+
+          num = os.environ["ISSUE_NUMBER"]
+          title = os.environ["ISSUE_TITLE"]
+          labels = {x.strip().lower() for x in os.environ.get("ISSUE_LABELS", "").split(",") if x.strip()}
+
+          if "bug" in labels:
+              prefix = "fix"
+          elif "setup" in labels or "[setup]" in title.lower():
+              prefix = "chore"
+          else:
+              prefix = "feat"
+
+          clean = re.sub(r"^\[[^\]]+\]\s*", "", title).lower()
+          translit = {
+              "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "yo",
+              "ж": "zh", "з": "z", "и": "i", "й": "y", "к": "k", "л": "l", "м": "m",
+              "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u",
+              "ф": "f", "х": "kh", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "shch",
+              "ъ": "", "ы": "y", "ь": "", "э": "e", "ю": "yu", "я": "ya",
+          }
+          slug = "".join(translit.get(ch, ch) for ch in clean)
+          slug = re.sub(r"[^a-z0-9]+", "-", slug).strip("-")[:40].strip("-")
+          print(f"{prefix}/issue-{num}-{slug}" if slug else f"{prefix}/issue-{num}")
+          PY
+          )
+
+          echo "Target branch: $BRANCH_NAME"
+          if git ls-remote --exit-code --heads origin "refs/heads/$BRANCH_NAME" >/dev/null 2>&1; then
+            echo "Branch $BRANCH_NAME already exists."
+            exit 0
+          fi
+
+          git push origin "HEAD:refs/heads/$BRANCH_NAME"
+          gh issue comment "$ISSUE_NUMBER" --repo "$REPO" --body "Создана ветка \`$BRANCH_NAME\` от \`main\`.
+
+          \`\`\`bash
+          git fetch origin
+          git checkout $BRANCH_NAME
+          \`\`\`"
