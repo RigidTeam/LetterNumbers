@@ -28,7 +28,9 @@ jobs:
       - name: Syntax check
         run: python -m compileall -q letnum_back/app letnum_front
 
-      - name: Run tests
-        run: |
-          python -m pytest letnum_back/tests -v --rootdir=letnum_back
-          python -m pytest letnum_front/tests -v
+      - name: Run backend tests
+        working-directory: letnum_back
+        run: python -m pytest -v
+
+      - name: Run frontend tests
+        run: python -m pytest letnum_front/tests -v
