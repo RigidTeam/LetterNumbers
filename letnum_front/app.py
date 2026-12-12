@@ -5,7 +5,7 @@
 """
 
 from __future__ import annotations
-from analytics import full_report
+
 import pandas as pd
 import streamlit as st
 
@@ -141,9 +141,7 @@ with left:
             st.success(f"{last_op['breakdown']}")
 
 with right:
-    tab_calc, tab_words, tab_analytics = st.tabs(
-        ["История вычислений", "База слов", "Аналитика"]
-    )
+    tab_calc, tab_words = st.tabs(["История вычислений", "База слов"])
 
     with tab_calc:
         try:
@@ -191,77 +189,3 @@ with right:
             st.caption(f"Уникальных слов: {len(wdf)}")
         else:
             st.info("Слова появятся здесь после первого вычисления.")
-
-    with tab_analytics:
-        st.subheader("Аналитика по базе слов")
-
-        try:
-            words_raw = get_words(limit=1000)  # берём максимум, разрешённый API
-        except ApiError as err:
-            words_raw = []
-            st.warning(str(err))
-
-        if not words_raw:
-            st.info("Нет данных для анализа. Сначала посчитайте несколько выражений.")
-        else:
-            report = full_report(words_raw, top_n=10, bins=20)
-            m = report["metrics"]
-
-            # --- KPI-метрики ---
-            c1, c2, c3, c4, c5 = st.columns(5)
-            c1.metric("Уникальных слов", m["unique_words"])
-            c2.metric("Всего вхождений", m["total_occurrences"])
-            c3.metric("Средний вес", m["avg_weight"])
-            c4.metric("Медиана веса", m["median_weight"])
-            c5.metric("Ст. отклонение", m["std_weight"])
-
-            c6, c7, c8 = st.columns(3)
-            c6.metric("Мин. вес", m["min_weight"])
-            c7.metric("Макс. вес", m["max_weight"])
-            c8.metric("Средняя длина", m["avg_length"])
-
-            st.divider()
-            # --- Гистограмма распределения весов ---
-            st.subheader("Распределение весов слов")
-            hist = report["histogram"]
-            if not hist.empty:
-                st.bar_chart(hist.set_index("Диапазон")["Количество слов"], height=320)
-                st.caption("Количество уникальных слов в каждом диапазоне весов")
-
-            st.divider()
-
-            # --- Рейтинги ---
-            r1, r2 = st.columns(2)
-
-            with r1:
-                st.subheader("🏋️ Топ-10 самых «тяжёлых»")
-                st.dataframe(
-                    report["top_heavy"].rename(
-                        columns={"word": "Слово", "weight": "Вес",
-                                 "length": "Длина", "count": "Встречаемость"}
-                    ),
-                    hide_index=True, use_container_width=True,
-                )
-
-                st.subheader("🔥 Топ-10 частых слов")
-                st.dataframe(
-                    report["top_frequent"].rename(
-                        columns={"word": "Слово", "weight": "Вес", "count": "Встречаемость"}
-                    ),
-                    hide_index=True, use_container_width=True,
-                )
-            with r2:
-                st.subheader("🪶 Топ-10 самых «лёгких»")
-                st.dataframe(
-                    report["top_light"].rename(
-                        columns={"word": "Слово", "weight": "Вес",
-                                 "length": "Длина", "count": "Встречаемость"}
-                    ),
-                    hide_index=True, use_container_width=True,
-                )
-
-                st.subheader("🔤 Топ-10 частых букв")
-                letters = report["top_letters"]
-                if not letters.empty:
-                    st.bar_chart(letters.set_index("Буква")["Частота"], height=300)
-                    st.dataframe(letters, hide_index=True, use_container_width=True)
