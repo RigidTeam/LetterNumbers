@@ -10,7 +10,7 @@
 
 Архитектурные решения описаны в [docs/adr/001-tech-stack.md](docs/adr/001-tech-stack.md) и [docs/adr/002-db-schema.md](docs/adr/002-db-schema.md).
 
-[UML-диаграммы и проверка сценария вычисления](docs/uml/README.md).
+UML-диаграммы: [диаграмма классов](docs/uml/class-diagram.svg) и [диаграмма прецедентов](docs/uml/use-case-diagram.svg) (исходники в `docs/uml/`).
 
 ## Структура репозитория
 
