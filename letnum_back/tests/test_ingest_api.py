@@ -6,7 +6,17 @@ from auth_helpers import register_and_login
 
 
 def _words(client: TestClient, headers: dict) -> dict:
-    rows = client.get("/api/v1/history/words", headers=headers, params={"limit": 1000}).json()
+    # Эндпоинт отдает не более 1000 слов за запрос, поэтому читаем все страницы через offset
+    rows: list[dict] = []
+    offset = 0
+    while True:
+        chunk = client.get(
+            "/api/v1/history/words", headers=headers, params={"limit": 1000, "offset": offset}
+        ).json()
+        rows.extend(chunk)
+        if len(chunk) < 1000:
+            break
+        offset += 1000
     return {r["word"]: r for r in rows}
 
 
