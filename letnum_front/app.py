@@ -13,10 +13,12 @@ from api_client import (
     ApiError,
     apply_number_operation,
     calculate_expression,
+    find_words,
     get_all_words,
     get_alphabet,
     get_calculations,
     get_words,
+    search_words,
 )
 
 st.set_page_config(page_title="Буквоцифры", page_icon="🔤", layout="wide")
@@ -142,8 +144,8 @@ with left:
             st.success(f"{last_op['breakdown']}")
 
 with right:
-    tab_calc, tab_words, tab_analytics = st.tabs(
-        ["История вычислений", "База слов", "Аналитика"]
+    tab_calc, tab_words, tab_search, tab_analytics = st.tabs(
+        ["История вычислений", "База слов", "Поиск слов", "Аналитика"]
     )
 
     with tab_calc:
@@ -192,6 +194,87 @@ with right:
             st.caption(f"Уникальных слов: {len(wdf)}")
         else:
             st.info("Слова появятся здесь после первого вычисления.")
+
+    with tab_search:
+        st.subheader("🔍 Поиск слов с одинаковым числовым весом")
+
+        # --- Поиск по слову или числу ---
+        st.caption(
+            "Введите число (например, 47) или слово (например, Саша) — "
+            "найдём все слова с таким же весом."
+        )
+        q = st.text_input("Слово или число", key="search_q", placeholder="47 или Саша")
+        if st.button("Найти", key="btn_find", use_container_width=True):
+            if q.strip():
+                try:
+                    found = find_words(q.strip())
+                    if found:
+                        fdf = pd.DataFrame(found).rename(columns={
+                            "id": "ID", "word": "Слово", "weight": "Вес",
+                            "length": "Длина", "count": "Встречаемость",
+                            "created_at": "Добавлено",
+                        })
+                        st.success(f"Найдено слов: {len(found)}")
+                        st.dataframe(fdf, hide_index=True, use_container_width=True)
+                    else:
+                        st.info("Совпадений не найдено.")
+                except ApiError as err:
+                    st.error(f"Ошибка поиска: {err}")
+
+        st.divider()
+
+        # --- Гибкая выборка ---
+        st.subheader("Гибкая выборка")
+
+        f1, f2 = st.columns(2)
+        weight_from = f1.number_input("Вес от", min_value=1, value=1, step=1, key="wf")
+        weight_to = f2.number_input("Вес до", min_value=1, value=100, step=1, key="wt")
+
+        f3, f4 = st.columns(2)
+        length_from = f3.number_input("Длина от", min_value=1, value=1, step=1, key="lf")
+        length_to = f4.number_input("Длина до", min_value=1, value=20, step=1, key="lt")
+
+        sort_options = {
+            "weight": "По весу",
+            "word": "По алфавиту",
+            "count": "По частоте",
+        }
+        sort_by = st.selectbox(
+            "Сортировка",
+            options=list(sort_options.keys()),
+            format_func=lambda k: sort_options[k],
+            key="sort_by",
+        )
+        order = st.radio(
+            "Порядок",
+            options=["desc", "asc"],
+            format_func=lambda v: "По убыванию" if v == "desc" else "По возрастанию",
+            horizontal=True,
+            key="order",
+        )
+
+        if st.button("Применить фильтр", key="btn_search", use_container_width=True):
+            try:
+                rows = search_words(
+                    weight_from=int(weight_from),
+                    weight_to=int(weight_to),
+                    length_from=int(length_from),
+                    length_to=int(length_to),
+                    sort_by=sort_by,
+                    order=order,
+                )
+                if rows:
+                    sdf = pd.DataFrame(rows).rename(columns={
+                        "id": "ID", "word": "Слово", "weight": "Вес",
+                        "length": "Длина", "count": "Встречаемость",
+                        "created_at": "Добавлено",
+                    })
+                    st.success(f"Найдено слов: {len(rows)}")
+                    st.dataframe(sdf, hide_index=True, use_container_width=True)
+                else:
+                    st.info("По заданным фильтрам ничего не найдено.")
+            except ApiError as err:
+                st.error(f"Ошибка выборки: {err}")
 
     with tab_analytics:
         st.subheader("Аналитика по базе слов")

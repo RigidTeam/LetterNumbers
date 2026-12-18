@@ -89,3 +89,13 @@ class WordHistoryItem(BaseModel):
     length: int
     count: int
     created_at: datetime
+
+class WordSearchRequest(BaseModel):
+    weight_from: int | None = Field(default=None, ge=1)
+    weight_to: int | None = Field(default=None, ge=1)
+    length_from: int | None = Field(default=None, ge=1)
+    length_to: int | None = Field(default=None, ge=1)
+    sort_by: Literal["word", "weight", "count"] = "weight"
+    order: Literal["asc", "desc"] = "desc"
+    limit: int = Field(default=100, ge=1, le=1000)
+    offset: int = Field(default=0, ge=0)
