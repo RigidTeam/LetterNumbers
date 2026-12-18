@@ -11,13 +11,19 @@ import streamlit as st
 
 from api_client import (
     ApiError,
+    AuthError,
     apply_number_operation,
     calculate_expression,
     get_all_words,
     get_alphabet,
     get_calculations,
+    get_me,
     get_words,
+    ingest_text,
+    login,
+    register,
 )
+from ingest_utils import chunk_text, decode_bytes
 
 st.set_page_config(page_title="Буквоцифры", page_icon="🔤", layout="wide")
 
@@ -26,6 +32,72 @@ st.caption(
     "Каждая буква — это её номер в алфавите (А=1 … Ё=7 … Я=33). "
     "Слово превращается в число, а с числами можно считать."
 )
+
+
+
+# ------------------------------ Аутентификация -----------------------------
+def logout(notice: str | None = None) -> None:
+    """Сбрасывает сессию (токен и всё остальное). notice покажется на странице входа."""
+    st.session_state.clear()
+    if notice:
+        st.session_state["auth_notice"] = notice
+
+
+def start_session(username: str, password: str) -> None:
+    data = login(username, password)
+    st.session_state.token = data["access_token"]
+    st.rerun()
+
+
+def render_login() -> None:
+    notice = st.session_state.pop("auth_notice", None)
+    if notice:
+        st.warning(notice)
+    st.info("Войдите или зарегистрируйтесь, чтобы пользоваться калькулятором. История у каждого пользователя своя.")
+
+    tab_in, tab_up = st.tabs(["Вход", "Регистрация"])
+
+    with tab_in:
+        with st.form("login_form"):
+            username = st.text_input("Логин")
+            password = st.text_input("Пароль", type="password")
+            submitted = st.form_submit_button("Войти", type="primary", use_container_width=True)
+        if submitted:
+            try:
+                start_session(username, password)
+            except ApiError as err:
+                st.error(str(err))
+
+    with tab_up:
+        with st.form("register_form"):
+            new_username = st.text_input("Логин", help="3-32 символа: буквы, цифры, точка, дефис, подчёркивание")
+            new_password = st.text_input("Пароль", type="password", help="Не короче 8 символов")
+            repeat = st.text_input("Повторите пароль", type="password")
+            created = st.form_submit_button("Зарегистрироваться", type="primary", use_container_width=True)
+        if created:
+            if new_password != repeat:
+                st.error("Пароли не совпадают")
+            else:
+                try:
+                    register(new_username, new_password)
+                    start_session(new_username, new_password)
+                except ApiError as err:
+                    st.error(str(err))
+
+
+token = st.session_state.get("token")
+if not token:
+    render_login()
+    st.stop()
+
+try:
+    me = get_me(token=token)
+except AuthError:
+    logout("Сессия истекла. Войдите снова.")
+    st.rerun()
+except ApiError as err:
+    st.error(str(err))
+    st.stop()
 
 EXAMPLES = ["Саша + Маша", "Мама * 2", "(Кот + Пёс) / 3", "Дом - 10"]
 
@@ -47,6 +119,8 @@ if "last" not in st.session_state:
     st.session_state.last = None
 if "last_op" not in st.session_state:
     st.session_state.last_op = None
+if "ingest_summary" not in st.session_state:
+    st.session_state.ingest_summary = None
 
 
 def set_example(text: str) -> None:
@@ -55,6 +129,11 @@ def set_example(text: str) -> None:
 
 # ---------------------------- Боковая панель -------------------------------
 with st.sidebar:
+    st.markdown(f"👤 **{me['username']}**")
+    if st.button("Выйти", use_container_width=True):
+        logout()
+        st.rerun()
+    st.divider()
     st.header("Алфавит")
     st.caption("33 буквы и их значения")
     try:
@@ -63,6 +142,29 @@ with st.sidebar:
         st.dataframe(alphabet_df, hide_index=True, height=520, use_container_width=True)
     except ApiError as err:
         st.warning(str(err))
+
+# ------------------------------ Загрузка данных ----------------------------
+def run_ingest(source_text: str) -> None:
+    """Режет текст на части, отправляет их по очереди и показывает прогресс."""
+    chunks = list(chunk_text(source_text))
+    progress = st.progress(0.0, text="Загрузка…")
+    summary = {"total": 0, "new": 0, "skipped": 0, "done": 0, "parts": len(chunks), "error": None}
+    try:
+        for chunk in chunks:
+            result = ingest_text(chunk, token=token)
+            summary["total"] += result["total_words"]
+            summary["new"] += result["new_words"]
+            summary["skipped"] += result["skipped_tokens"]
+            summary["done"] += 1
+            progress.progress(summary["done"] / len(chunks), text=f"Обработано частей: {summary['done']} из {len(chunks)}")
+    except AuthError:
+        logout("Сессия истекла. Войдите снова.")
+        st.rerun()
+    except ApiError as err:
+        summary["error"] = str(err)
+    st.session_state.ingest_summary = summary
+    st.rerun()  # перерисовать вкладки «База слов» и «Аналитика» с новыми данными
+
 
 # ------------------------------ Основной экран -----------------------------
 left, right = st.columns([1, 1.2], gap="large")
@@ -86,7 +188,7 @@ with left:
 
     if calc_clicked:
         try:
-            st.session_state.last = calculate_expression(st.session_state.expr)
+            st.session_state.last = calculate_expression(st.session_state.expr, token=token)
             st.session_state.last_op = None
         except ApiError as err:
             st.session_state.last = None
@@ -132,6 +234,7 @@ with left:
                     value=last["result"],
                     operation=op_code,
                     operand=operand,
+                    token=token,
                 )
             except ApiError as err:
                 st.session_state.last_op = None
@@ -142,13 +245,13 @@ with left:
             st.success(f"{last_op['breakdown']}")
 
 with right:
-    tab_calc, tab_words, tab_analytics = st.tabs(
-        ["История вычислений", "База слов", "Аналитика"]
+    tab_calc, tab_words, tab_analytics, tab_upload = st.tabs(
+        ["История вычислений", "База слов", "Аналитика", "Загрузка данных"]
     )
 
     with tab_calc:
         try:
-            history = get_calculations()
+            history = get_calculations(token=token)
         except ApiError as err:
             history = []
             st.warning(str(err))
@@ -172,7 +275,7 @@ with right:
 
     with tab_words:
         try:
-            words = get_words()
+            words = get_words(token=token)
         except ApiError as err:
             words = []
             st.warning(str(err))
@@ -198,7 +301,7 @@ with right:
         st.caption("Метрики весов считаются по уникальным словам, частоты букв — с учётом повторений.")
 
         try:
-            words_raw = get_all_words()
+            words_raw = get_all_words(token=token)
         except ApiError as err:
             words_raw = []
             st.warning(str(err))
@@ -267,3 +370,39 @@ with right:
                 if not letters.empty:
                     st.bar_chart(letters.set_index("Буква")["Частота"], height=300)
                     st.dataframe(letters, hide_index=True, use_container_width=True)
+
+    with tab_upload:
+        st.subheader("Загрузка слов в базу")
+        st.caption(
+            "Текст очищается от знаков препинания, остаются только русские слова "
+            "(числа и латиница отбрасываются). Для каждого слова считается вес, слова записываются в базу "
+            "пакетами. Повторы не создают дубликатов, а увеличивают счётчик встречаемости."
+        )
+        uploaded = st.file_uploader("Файл .txt или .csv", type=["txt", "csv"])
+        pasted = st.text_area(
+            "…или вставьте текст",
+            height=160,
+            placeholder="Вставьте большой текст сюда",
+            help="Если выбран файл, этот текст не используется.",
+        )
+
+        if st.button("Загрузить в базу", type="primary", use_container_width=True):
+            source_text = decode_bytes(uploaded.getvalue()) if uploaded is not None else pasted
+            if source_text.strip():
+                run_ingest(source_text)
+            else:
+                st.warning("Выберите файл или вставьте текст.")
+
+        summary = st.session_state.ingest_summary
+        if summary:
+            if summary["error"]:
+                st.error(
+                    f"Загрузка прервана: {summary['error']}. "
+                    f"Успели обработаться части: {summary['done']} из {summary['parts']}, они уже в базе."
+                )
+            else:
+                st.success("Загрузка завершена")
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Слов обработано", summary["total"])
+            m2.metric("Новых слов в базе", summary["new"])
+            m3.metric("Отброшено при очистке", summary["skipped"])

@@ -5,7 +5,8 @@ import os
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.database import get_db, list_calculations, list_words
+from app.database import User, get_db, list_calculations, list_words
+from app.deps import get_current_user
 from app.mocks import v1 as mocks_v1
 from app.schemas import CalculationHistoryItem, WordHistoryItem
 
@@ -20,10 +21,11 @@ def _use_mocks() -> bool:
 def get_calculations(
     limit: int = Query(default=50, ge=1, le=500),
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ) -> list[CalculationHistoryItem]:
     if _use_mocks():
         return mocks_v1.mock_calculations(limit)
-    rows = list_calculations(db, limit=limit)
+    rows = list_calculations(db, limit=limit, user_id=user.id)
     return [
         CalculationHistoryItem(
             id=r.id,
@@ -43,6 +45,7 @@ def get_words(
     limit: int = Query(default=100, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
 ) -> list[WordHistoryItem]:
     if _use_mocks():
         return mocks_v1.mock_words(limit, offset=offset)
