@@ -1,0 +1,156 @@
+@startuml
+title Буквоцифры · Диаграмма классов
+
+hide circle
+hide empty members
+skinparam defaultFontName Arial
+skinparam defaultFontColor #172D44
+skinparam titleFontSize 22
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #F4F7FA
+skinparam packageBorderColor #A2B5C8
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #DCEAF5
+skinparam classBorderColor #66839D
+skinparam classAttributeIconSize 0
+skinparam noteBackgroundColor #FFFFFF
+skinparam noteBorderColor #66839D
+skinparam arrowColor #47647E
+skinparam nodesep 65
+skinparam ranksep 36
+
+package "Разбор выражений · app.services.core_service" as Core {
+  class "_Parser" as Parser {
+    +tokens : list[tuple[str, str]]
+    +i : int
+    +words : list[dict]
+    +parse() : int | float
+    -_expr() : int | float
+    -_term() : int | float
+    -_atom() : int | float
+  }
+
+  class ExpressionError <<exception>>
+
+  Parser ..> ExpressionError : ошибка разбора
+}
+
+package "Модели API · app.schemas" as ApiModels {
+  class ExpressionCalcRequest {
+    +expression : str
+  }
+
+  class ExpressionCalcResponse {
+    +calculation_id : int
+    +expression : str
+    +breakdown : str
+    +result : int | float
+    +words : list[WordBreakdownItem]
+    +created_at : datetime
+  }
+
+  class WordBreakdownItem {
+    +word : str
+    +raw : str
+    +letter_values : list[int]
+    +weight : int
+    +position : int
+  }
+
+  class NumberOpRequest {
+    +parent_id : int | None
+    +value : int | float
+    +operation : NumberOpType
+    +operand : int | float | None
+  }
+
+  class NumberOpResponse {
+    +calculation_id : int
+    +parent_id : int | None
+    +expression : str
+    +breakdown : str
+    +operation_type : str
+    +result : int | float | bool
+    +created_at : datetime
+  }
+
+  class CalculationHistoryItem {
+    +id : int
+    +parent_id : int | None
+    +expression : str
+    +breakdown : str
+    +result : str
+    +operation_type : str
+    +created_at : datetime
+  }
+
+  class WordHistoryItem {
+    +id : int
+    +word : str
+    +weight : int
+    +length : int
+    +count : int
+    +created_at : datetime
+  }
+
+  note top of WordHistoryItem
+    GET /api/v1/history/words
+    Данные для аналитики
+  end note
+
+  ExpressionCalcResponse "1" -right-> "0..*" WordBreakdownItem
+  ExpressionCalcRequest -[hidden]right- ExpressionCalcResponse
+  ExpressionCalcRequest -[hidden]down- NumberOpRequest
+  ExpressionCalcResponse -[hidden]down- NumberOpResponse
+  NumberOpRequest -[hidden]right- NumberOpResponse
+  WordBreakdownItem -[hidden]down- CalculationHistoryItem
+  NumberOpResponse -[hidden]right- CalculationHistoryItem
+  CalculationHistoryItem -[hidden]right- WordHistoryItem
+}
+
+package "Модели хранения · app.database" as Persistence {
+  class Base <<SQLAlchemy>>
+
+  class Calculation {
+    +id : int
+    +parent_id : int | None
+    +expression : str
+    +breakdown : str
+    +result_value : str
+    +result_numeric : float | None
+    +operation_type : str
+    +created_at : datetime
+  }
+
+  class CalculationWord {
+    +id : int
+    +calculation_id : int
+    +word_id : int
+    +position : int
+  }
+
+  class Word {
+    +id : int
+    +word : str
+    +weight : int
+    +length : int
+    +count : int
+    +created_at : datetime
+  }
+
+  Base <|-- Calculation
+  Base <|-- CalculationWord
+  Base <|-- Word
+
+  Word "1" -right- "0..*" CalculationWord : слово
+  CalculationWord "0..*" -right- "1" Calculation : вхождения
+  Calculation "0..1 родитель" -- "0..* операции" Calculation
+  note on link
+    Связь через parent_id
+  end note
+}
+
+WordBreakdownItem -[hidden]right- Parser
+NumberOpResponse -[hidden]down- Base
+@enduml
