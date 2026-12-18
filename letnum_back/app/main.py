@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.database import init_db
-from app.routers import auth, calc, history, ingest
+from app.routers import auth, calc, export, history, ingest
 
 
 @asynccontextmanager
@@ -22,3 +22,4 @@ app.include_router(auth.router)
 app.include_router(calc.router)
 app.include_router(history.router)
 app.include_router(ingest.router)
+app.include_router(export.router)
