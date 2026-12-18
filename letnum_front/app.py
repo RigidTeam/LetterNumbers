@@ -270,12 +270,19 @@ with right:
             )
             st.dataframe(df, hide_index=True, use_container_width=True, height=460)
             st.caption(f"Записей: {len(df)}")
+            st.download_button(
+                "Скачать историю (CSV)",
+                data=df.to_csv(index=False).encode("utf-8-sig"),
+                file_name="calculations.csv",
+                mime="text/csv",
+                use_container_width=True,
+            )
         else:
             st.info("Пока пусто. Посчитайте что-нибудь слева, и запись появится здесь.")
 
     with tab_words:
         try:
-            words = get_words(token=token)
+            words = get_all_words(token=token)
         except ApiError as err:
             words = []
             st.warning(str(err))
@@ -291,8 +298,22 @@ with right:
                     "created_at": "Добавлено",
                 }
             )
-            st.dataframe(wdf, hide_index=True, use_container_width=True, height=460)
-            st.caption(f"Уникальных слов: {len(wdf)}")
+            f1, f2 = st.columns(2)
+            min_w = int(wdf["Вес"].min())
+            max_w = int(wdf["Вес"].max())
+            w_from = f1.number_input("Вес от", min_value=0, value=min_w, step=1)
+            w_to = f2.number_input("Вес до", min_value=0, value=max_w, step=1)
+            filtered_wdf = wdf[(wdf["Вес"] >= w_from) & (wdf["Вес"] <= w_to)]
+
+            st.dataframe(filtered_wdf, hide_index=True, use_container_width=True, height=420)
+            st.caption(f"Показано слов: {len(filtered_wdf)} из {len(wdf)}")
+            st.download_button(
+                "Скачать выборку слов (CSV)",
+                data=filtered_wdf.to_csv(index=False).encode("utf-8-sig"),
+                file_name="words.csv",
+                mime="text/csv",
+                use_container_width=True,
+            )
         else:
             st.info("Слова появятся здесь после первого вычисления.")
 

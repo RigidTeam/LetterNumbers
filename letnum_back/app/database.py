@@ -231,8 +231,28 @@ def list_calculations(db: Session, limit: int = 50, user_id: int | None = None) 
     return list(db.scalars(stmt).all())
 
 
-def list_words(db: Session, limit: int = 100, offset: int = 0) -> list[Word]:
-    stmt = select(Word).order_by(Word.count.desc(), Word.id.desc()).offset(offset).limit(limit)
+def list_words(
+    db: Session,
+    limit: int | None = 100,
+    offset: int = 0,
+    *,
+    min_weight: int | None = None,
+    max_weight: int | None = None,
+    min_length: int | None = None,
+    max_length: int | None = None,
+) -> list[Word]:
+    stmt = select(Word)
+    if min_weight is not None:
+        stmt = stmt.where(Word.weight >= min_weight)
+    if max_weight is not None:
+        stmt = stmt.where(Word.weight <= max_weight)
+    if min_length is not None:
+        stmt = stmt.where(Word.length >= min_length)
+    if max_length is not None:
+        stmt = stmt.where(Word.length <= max_length)
+    stmt = stmt.order_by(Word.count.desc(), Word.id.desc()).offset(offset)
+    if limit is not None:
+        stmt = stmt.limit(limit)
     return list(db.scalars(stmt).all())
 
 

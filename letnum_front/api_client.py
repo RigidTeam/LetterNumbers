@@ -27,14 +27,14 @@ def _error_text(resp: httpx.Response) -> str:
     return str(detail)
 
 
-def _request(
+def _request_raw(
     method: str,
     path: str,
     *,
     token: str | None = None,
     timeout: float = _TIMEOUT,
     **kwargs: Any,
-) -> Any:
+) -> httpx.Response:
     # Токен передаём аргументом, а не храним в модуле: модуль общий для всех
     # пользователей Streamlit, и глобальный токен перемешал бы их сессии.
     if token:
@@ -49,7 +49,18 @@ def _request(
     if resp.status_code >= 400:
         raise ApiError(_error_text(resp))
 
-    return resp.json()
+    return resp
+
+
+def _request(
+    method: str,
+    path: str,
+    *,
+    token: str | None = None,
+    timeout: float = _TIMEOUT,
+    **kwargs: Any,
+) -> Any:
+    return _request_raw(method, path, token=token, timeout=timeout, **kwargs).json()
 
 
 # --- аутентификация ---------------------------------------------------------
@@ -121,3 +132,26 @@ def get_all_words(batch_size: int = 1000, *, token: str | None = None) -> list[d
 def ingest_text(text: str, *, token: str | None = None) -> dict[str, Any]:
     """Отправляет часть текста на очистку и запись слов в БД."""
     return _request("POST", "/ingest/text", token=token, json={"text": text}, timeout=60.0)
+
+
+# --- экспорт в CSV ----------------------------------------------------------
+
+
+def export_calculations_csv(limit: int = 500, *, token: str | None = None) -> bytes:
+    return _request_raw(
+        "GET", "/export/calculations.csv", token=token, params={"limit": limit}
+    ).content
+
+
+def export_words_csv(
+    *,
+    min_weight: int | None = None,
+    max_weight: int | None = None,
+    token: str | None = None,
+) -> bytes:
+    params: dict[str, int] = {}
+    if min_weight is not None:
+        params["min_weight"] = min_weight
+    if max_weight is not None:
+        params["max_weight"] = max_weight
+    return _request_raw("GET", "/export/words.csv", token=token, params=params).content
