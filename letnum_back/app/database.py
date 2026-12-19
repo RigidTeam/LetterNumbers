@@ -4,7 +4,6 @@ import os
 from collections.abc import Generator
 from datetime import datetime, timezone
 from pathlib import Path
-
 from sqlalchemy import (
     DateTime,
     Float,
@@ -12,7 +11,9 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    asc,
     create_engine,
+    desc,
     event,
     inspect,
     select,
@@ -308,3 +309,71 @@ def add_word_batch(db: Session, items: list[dict]) -> int:
 
     db.commit()
     return new_words
+
+def find_words_by_weight(db: Session, weight: int) -> list[Word]:
+    """Все слова с точно заданным числовым весом (SQL-запрос)."""
+    stmt = (
+        select(Word)
+        .where(Word.weight == weight)
+        .order_by(Word.word.asc())
+    )
+    return list(db.scalars(stmt).all())
+
+def find_words_by_number_or_word(db: Session, query: str) -> list[Word]:
+    """
+    Если query — число, ищем слова с таким весом.
+    Если query — слово, ищем слова с таким же весом, что и у этого слова.
+    """
+    q = (query or "").strip()
+    if not q:
+        return []
+
+    # 1) Число -> поиск по весу (isascii защищает от символов вроде '²', где int() падает)
+    if q.isascii() and q.isdigit():
+        return find_words_by_weight(db, int(q))
+
+    # 2) Слово -> найти его вес, затем все слова с таким же весом
+    normalized = q.lower()
+    row = db.scalar(select(Word).where(Word.word == normalized))
+    if row is None:
+        # слова ещё нет в базе — посчитаем вес «на лету» через core_service
+        from app.services import core_service
+        try:
+            weight = core_service.word_to_number(q)
+        except core_service.ExpressionError:
+            return []
+        return find_words_by_weight(db, weight)
+    return find_words_by_weight(db, row.weight)
+def search_words(
+    db: Session,
+    *,
+    weight_from: int | None = None,
+    weight_to: int | None = None,
+    length_from: int | None = None,
+    length_to: int | None = None,
+    sort_by: str = "weight",
+    order: str = "desc",
+    limit: int = 100,
+    offset: int = 0,
+) -> list[Word]:
+    """Гибкая выборка слов с фильтрами и сортировкой."""
+    stmt = select(Word)
+
+    if weight_from is not None:
+        stmt = stmt.where(Word.weight >= weight_from)
+    if weight_to is not None:
+        stmt = stmt.where(Word.weight <= weight_to)
+    if length_from is not None:
+        stmt = stmt.where(Word.length >= length_from)
+    if length_to is not None:
+        stmt = stmt.where(Word.length <= length_to)
+
+    sort_map = {
+        "word": Word.word,
+        "weight": Word.weight,
+        "count": Word.count,
+    }
+    column = sort_map.get(sort_by, Word.weight)
+    stmt = stmt.order_by(desc(column) if order == "desc" else asc(column))
+    stmt = stmt.offset(offset).limit(limit)
+    return list(db.scalars(stmt).all())

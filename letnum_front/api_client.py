@@ -125,6 +125,33 @@ def get_all_words(batch_size: int = 1000, *, token: str | None = None) -> list[d
         offset += batch_size
     return all_rows
 
+def find_words(q: str, *, token: str | None = None) -> list[dict[str, Any]]:
+    return _request("GET", "/history/words/find", token=token, params={"q": q})
+
+
+def search_words(
+    *,
+    weight_from: int | None = None,
+    weight_to: int | None = None,
+    length_from: int | None = None,
+    length_to: int | None = None,
+    sort_by: str = "weight",
+    order: str = "desc",
+    limit: int = 100,
+    offset: int = 0,
+    token: str | None = None,
+) -> list[dict[str, Any]]:
+    payload = {
+        "weight_from": weight_from,
+        "weight_to": weight_to,
+        "length_from": length_from,
+        "length_to": length_to,
+        "sort_by": sort_by,
+        "order": order,
+        "limit": limit,
+        "offset": offset,
+    }
+    return _request("POST", "/history/words/search", token=token, json=payload)
 
 # --- загрузка данных --------------------------------------------------------
 

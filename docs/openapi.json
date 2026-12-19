@@ -390,6 +390,112 @@
         }
       }
     },
+    "/api/v1/history/words/find": {
+      "get": {
+        "tags": [
+          "history"
+        ],
+        "summary": "Find Words",
+        "description": "Найти все слова с таким же числовым весом.\nq=47 -> все слова весом 47.\nq=Саша -> все слова с весом слова «Саша».",
+        "operationId": "find_words_api_v1_history_words_find_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Число (вес) или слово",
+              "title": "Q"
+            },
+            "description": "Число (вес) или слово"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WordHistoryItem"
+                  },
+                  "title": "Response Find Words Api V1 History Words Find Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/history/words/search": {
+      "post": {
+        "tags": [
+          "history"
+        ],
+        "summary": "Search Words Endpoint",
+        "description": "Гибкая выборка: фильтры по весу/длине, сортировка, пагинация.",
+        "operationId": "search_words_endpoint_api_v1_history_words_search_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WordSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WordHistoryItem"
+                  },
+                  "type": "array",
+                  "title": "Response Search Words Endpoint Api V1 History Words Search Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/ingest/text": {
       "post": {
         "tags": [
@@ -1151,6 +1257,92 @@
           "created_at"
         ],
         "title": "WordHistoryItem"
+      },
+      "WordSearchRequest": {
+        "properties": {
+          "weight_from": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight From"
+          },
+          "weight_to": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight To"
+          },
+          "length_from": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Length From"
+          },
+          "length_to": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Length To"
+          },
+          "sort_by": {
+            "type": "string",
+            "enum": [
+              "word",
+              "weight",
+              "count"
+            ],
+            "title": "Sort By",
+            "default": "weight"
+          },
+          "order": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "title": "Order",
+            "default": "desc"
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "default": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offset",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "WordSearchRequest"
       }
     },
     "securitySchemes": {
