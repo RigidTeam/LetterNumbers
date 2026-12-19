@@ -67,6 +67,7 @@ def get_words(
 def find_words(
     q: str = Query(..., min_length=1, description="Число (вес) или слово"),
     db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
 ) -> list[WordHistoryItem]:
     """
     Найти все слова с таким же числовым весом.
@@ -95,6 +96,7 @@ def find_words(
 def search_words_endpoint(
     payload: WordSearchRequest,
     db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
 ) -> list[WordHistoryItem]:
     """Гибкая выборка: фильтры по весу/длине, сортировка, пагинация."""
     if _use_mocks():

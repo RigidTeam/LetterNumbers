@@ -4,8 +4,21 @@ import os
 from collections.abc import Generator
 from datetime import datetime, timezone
 from pathlib import Path
-from sqlalchemy import asc, desc, func, or_
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text, create_engine, event, select, inspect,text
+from sqlalchemy import (
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    asc,
+    create_engine,
+    desc,
+    event,
+    inspect,
+    select,
+    text,
+)
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
@@ -315,8 +328,8 @@ def find_words_by_number_or_word(db: Session, query: str) -> list[Word]:
     if not q:
         return []
 
-    # 1) Число -> поиск по весу
-    if q.isdigit():
+    # 1) Число -> поиск по весу (isascii защищает от символов вроде '²', где int() падает)
+    if q.isascii() and q.isdigit():
         return find_words_by_weight(db, int(q))
 
     # 2) Слово -> найти его вес, затем все слова с таким же весом

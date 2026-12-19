@@ -331,7 +331,7 @@ with right:
         if st.button("Найти", key="btn_find", use_container_width=True):
             if q.strip():
                 try:
-                    found = find_words(q.strip())
+                    found = find_words(q.strip(), token=token)
                     if found:
                         fdf = pd.DataFrame(found).rename(columns={
                             "id": "ID", "word": "Слово", "weight": "Вес",
@@ -386,6 +386,7 @@ with right:
                     length_to=int(length_to),
                     sort_by=sort_by,
                     order=order,
+                    token=token,
                 )
                 if rows:
                     sdf = pd.DataFrame(rows).rename(columns={
