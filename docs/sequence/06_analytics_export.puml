@@ -1,0 +1,61 @@
+@startuml 06_analytics_export
+autonumber
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 140
+
+title Буквоцифры — аналитика и экспорт
+
+actor "Пользователь" as User
+participant "Клиент\n(UI)" as UI
+participant "API-шлюз" as API
+participant "Аутентификация" as Auth
+participant "Аналитика" as Ana
+participant "Экспорт" as Export
+participant "Хранилище\n(слова, история)" as Store
+database "БД" as DB
+
+== Аналитика ==
+
+User -> UI : Открывает аналитику
+UI -> API : GET /history/words (все пачки) + Bearer
+API -> Auth : проверить токен
+Auth --> API : user
+loop пока пачка полная
+    API -> Store : list_words(limit=1000, offset=N)
+    Store -> DB : SELECT words LIMIT ? OFFSET ?
+    DB --> Store : rows
+    Store --> API : пачка
+end
+API --> UI : все слова
+UI -> Ana : build_report(words)
+Ana -> Ana : построить DataFrame
+Ana -> Ana : метрики:\nуникальные, вхождения,\nсредний/мин/макс/медиана/стд,\nсредняя длина
+Ana -> Ana : гистограмма весов
+Ana -> Ana : топ тяжёлых / лёгких / частых
+Ana -> Ana : частоты букв с учётом повторов
+Ana --> UI : отчёт
+UI --> User : KPI, гистограмма, топы, буквы
+
+== Экспорт (клиентский) ==
+
+User -> UI : Нажимает «Скачать историю (CSV)»
+UI -> UI : Сформировать CSV\nиз уже загруженного DataFrame
+UI --> User : Файл calculations.csv
+
+== Экспорт (серверный) ==
+
+User -> UI : Нажимает «Скачать с сервера»
+UI -> API : GET /export/calculations.csv\n| /export/words.csv + Bearer
+API -> Auth : проверить токен
+Auth --> API : user
+API -> Export : сформировать CSV
+Export -> Store : выбрать данные\n(с учётом user_id / фильтров)
+Store -> DB : SELECT ...
+DB --> Store : rows
+Export -> Export : CSV + BOM (utf-8-sig)\nContent-Disposition: attachment
+Export --> API : text/csv
+API --> UI : 200 text/csv
+UI --> User : Файл CSV
+
+@enduml

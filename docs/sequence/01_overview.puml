@@ -1,0 +1,175 @@
+@startuml 01_overview
+autonumber
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 140
+
+title Буквоцифры — обзорная диаграмма последовательности (все сценарии)
+
+actor "Пользователь" as User
+participant "Клиент\n(UI)" as UI
+participant "API-шлюз\n(HTTP)" as API
+participant "Аутентификация" as Auth
+participant "Расчёты" as Calc
+participant "Хранилище\n(слова, история)" as Store
+participant "Загрузка\n(ingest)" as Ingest
+participant "Поиск" as Search
+participant "Аналитика" as Ana
+participant "Экспорт" as Export
+database "БД" as DB
+
+== 1. Регистрация / вход ==
+
+User -> UI : Вводит логин/пароль
+UI -> API : POST /auth/register | /auth/login
+API -> Auth : register / login
+Auth -> Store : найти пользователя по логину
+Store -> DB : SELECT user
+DB --> Store : user | none
+Auth -> Auth : проверить пароль / создать токен
+Auth --> API : токен или 401
+API --> UI : 200 / 401
+UI --> User : Показать результат
+
+== 2. Проверка сессии ==
+
+UI -> API : GET /auth/me (Bearer)
+API -> Auth : проверить токен
+Auth -> Store : загрузить пользователя
+Store -> DB : SELECT user by id
+DB --> Store : user
+Auth --> API : user | 401
+API --> UI : 200 / 401
+UI --> User : Основной экран или форма входа
+
+== 3. Вычисление слова / выражения ==
+
+User -> UI : Вводит "Саша + Маша"
+UI -> API : POST /calc/expression
+API -> Auth : проверить токен
+Auth --> API : user
+API -> Calc : evaluate(expression)
+Calc -> Calc : токенизация, разбор,\nперевод букв в числа,\nарифметика
+Calc -> Store : сохранить вычисление\nи слова
+Store -> DB : INSERT/UPDATE
+DB --> Store : ok
+Store --> Calc : saved
+Calc --> API : breakdown, result, words
+API --> UI : 200
+UI --> User : Показать результат и расшифровку
+
+== 4. Операция над числом ==
+
+User -> UI : Выбирает операцию\n(сложение, сумма цифр, ...)
+UI -> API : POST /calc/number-op
+API -> Auth : проверить токен
+API -> Calc : apply_operation(value, op, operand)
+Calc -> Calc : вычислить
+Calc -> Store : сохранить результат\n(с parent_id)
+Store -> DB : INSERT
+DB --> Store : ok
+Calc --> API : result, breakdown
+API --> UI : 200
+UI --> User : Показать результат
+
+== 5. История вычислений ==
+
+User -> UI : Открывает историю
+UI -> API : GET /history/calculations
+API -> Auth : проверить токен
+API -> Store : список вычислений пользователя
+Store -> DB : SELECT calculations\nWHERE user_id = ?
+DB --> Store : rows
+Store --> API : список
+API --> UI : 200
+UI --> User : Таблица истории
+
+== 6. База слов ==
+
+User -> UI : Открывает базу слов
+UI -> API : GET /history/words
+API -> Auth : проверить токен
+API -> Store : список слов
+Store -> DB : SELECT words
+DB --> Store : rows
+Store --> API : список
+API --> UI : 200
+UI --> User : Таблица слов
+
+== 7. Поиск слов ==
+
+User -> UI : Вводит число или слово
+UI -> API : GET /history/words/find?q=...
+API -> Auth : проверить токен
+API -> Search : найти по весу
+Search -> Store : SELECT words WHERE weight = ?
+Store -> DB : SELECT
+DB --> Store : rows
+Search --> API : список
+API --> UI : 200
+UI --> User : Найденные слова
+
+== 8. Гибкая выборка ==
+
+User -> UI : Задаёт фильтры и сортировку
+UI -> API : POST /history/words/search
+API -> Auth : проверить токен
+API -> Search : применить фильтры
+Search -> Store : SELECT с фильтрами
+Store -> DB : SELECT ... WHERE ...
+DB --> Store : rows
+Search --> API : список
+API --> UI : 200
+UI --> User : Отфильтрованная таблица
+
+== 9. Загрузка текста ==
+
+User -> UI : Выбирает файл / вставляет текст
+UI -> UI : разбить на части,\nдекодировать
+loop по частям
+    UI -> API : POST /ingest/text
+    API -> Auth : проверить токен
+    API -> Ingest : очистить и посчитать веса
+    Ingest -> Ingest : токенизация,\nфильтр русских слов,\nподсчёт весов
+    Ingest -> Store : пакетная запись слов
+    Store -> DB : INSERT / UPDATE count
+    DB --> Store : ok
+    Ingest --> API : total, new, skipped
+    API --> UI : 200
+end
+UI --> User : Итоги загрузки
+
+== 10. Аналитика ==
+
+User -> UI : Открывает аналитику
+UI -> API : GET /history/words (все пачки)
+API -> Store : все слова
+Store -> DB : SELECT words
+DB --> Store : rows
+Store --> API : слова
+API --> UI : 200
+UI -> Ana : построить отчёт
+Ana -> Ana : метрики, гистограмма,\nтопы, частоты букв
+Ana --> UI : отчёт
+UI --> User : KPI, графики, таблицы
+
+== 11. Экспорт ==
+
+User -> UI : Нажимает «Скачать»
+alt Клиентский экспорт
+    UI -> UI : сформировать CSV\nиз уже загруженных данных
+    UI --> User : файл CSV
+else Серверный экспорт
+    UI -> API : GET /export/calculations.csv\n| /export/words.csv
+    API -> Auth : проверить токен
+    API -> Export : сформировать CSV
+    Export -> Store : выбрать данные
+    Store -> DB : SELECT
+    DB --> Store : rows
+    Export -> Export : CSV + BOM
+    Export --> API : text/csv
+    API --> UI : 200 text/csv
+    UI --> User : файл CSV
+end
+
+@enduml
