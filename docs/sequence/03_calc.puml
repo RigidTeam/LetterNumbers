@@ -1,0 +1,71 @@
+@startuml 03_calc
+autonumber
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 140
+
+title Буквоцифры — вычисление выражения и операция над числом
+
+actor "Пользователь" as User
+participant "Клиент\n(UI)" as UI
+participant "API-шлюз" as API
+participant "Аутентификация" as Auth
+participant "Расчёты" as Calc
+participant "Хранилище\n(слова, история)" as Store
+database "БД" as DB
+
+User -> UI : Вводит выражение\n«Саша + Маша»
+User -> UI : Нажимает «Вычислить»
+UI -> API : POST /calc/expression\n{expression} + Bearer
+API -> Auth : проверить токен
+Auth -> Store : загрузить пользователя
+Store -> DB : SELECT user
+DB --> Store : user
+Auth --> API : user | 401
+alt 401
+    API --> UI : 401
+    UI -> UI : Сбросить сессию
+    UI --> User : Форма входа
+else Пользователь найден
+    API -> Calc : evaluate(expression)
+    Calc -> Calc : разбить на токены
+    Calc -> Calc : разобрать выражение\n(рекурсивный спуск)
+    Calc -> Calc : для каждого слова:\nбуквы → номера,\nсумма = вес
+    Calc -> Calc : вычислить арифметику
+    Calc -> Calc : сформировать breakdown
+    Calc -> Store : сохранить вычисление\nи слова
+    Store -> DB : INSERT calculation
+    Store -> DB : для каждого слова —\nINSERT/UPDATE word
+    Store -> DB : INSERT calculation_word
+    Store -> DB : COMMIT
+    DB --> Store : ok
+    Store --> Calc : saved
+    Calc --> API : {breakdown, result, words}
+    API --> UI : 200
+    UI --> User : Результат, расшифровка,\nтаблица слов
+end
+
+== Операция над числом ==
+
+User -> UI : Выбирает операцию\n(сложение, сумма цифр, ...)
+UI -> API : POST /calc/number-op\n{parent_id, value, operation, operand}
+API -> Auth : проверить токен
+Auth --> API : user
+API -> Calc : apply_operation(value, op, operand)
+Calc -> Calc : проверить допустимость,\nвычислить результат
+alt Ошибка (деление на 0, не целое и т.п.)
+    Calc --> API : 422
+    API --> UI : 422
+    UI --> User : Понятная ошибка
+else Успех
+    Calc -> Store : сохранить результат\nс parent_id
+    Store -> DB : проверить parent\n(чужой/несуществующий → null)
+    Store -> DB : INSERT calculation
+    Store -> DB : COMMIT
+    DB --> Store : ok
+    Calc --> API : {result, breakdown}
+    API --> UI : 200
+    UI --> User : Показать результат операции
+end
+
+@enduml
