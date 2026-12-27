@@ -1,0 +1,65 @@
+@startuml
+title Буквоцифры — архитектура приложения
+left to right direction
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+package "Frontend — Streamlit" {
+  [app.py\nПользовательский интерфейс] as UI
+  [api_client.py\nHTTP-клиент] as APIClient
+  [analytics.py\nАналитика и графики] as Analytics
+  [ingest_utils.py\nПодготовка файлов] as IngestUtils
+  UI --> APIClient : HTTP-запросы
+  UI --> Analytics : анализ данных
+  UI --> IngestUtils : подготовка загрузки
+}
+
+package "Backend — FastAPI" {
+  [main.py\nТочка входа] as Main
+
+  package "API routers" {
+    [auth.py] as Auth
+    [calc.py] as Calc
+    [history.py] as History
+    [ingest.py] as Ingest
+    [export.py] as Export
+  }
+
+  [schemas.py\nPydantic-схемы] as Schemas
+  [security.py + deps.py\nJWT и зависимости] as Security
+
+  package "Services" {
+    [core_service.py\nTokenizer + Parser + вычисления] as Core
+    [ingest_service.py\nОбработка импорта] as IngestService
+  }
+
+  [database.py\nSQLAlchemy-модели и доступ к БД] as Database
+
+  Main --> Auth
+  Main --> Calc
+  Main --> History
+  Main --> Ingest
+  Main --> Export
+
+  Auth --> Security
+  Auth --> Database
+  Calc --> Core
+  Calc --> Database
+  History --> Database
+  Ingest --> IngestService
+  IngestService --> Core
+  Ingest --> Database
+  Export --> Database
+
+  Auth ..> Schemas
+  Calc ..> Schemas
+  History ..> Schemas
+  Ingest ..> Schemas
+  Export ..> Schemas
+}
+
+database "SQLite\nletnum.db" as SQLite
+UI --> Main : REST API\nчерез HTTP
+Database --> SQLite : SQLAlchemy
+@enduml

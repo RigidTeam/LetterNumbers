@@ -1,0 +1,50 @@
+@startuml
+title Буквоцифры — ER-диаграмма базы данных
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+
+entity "users" as users {
+  * id : INTEGER <<PK>>
+  --
+  * username : VARCHAR(64) <<UNIQUE>>
+  * password_hash : VARCHAR(255)
+  * created_at : DATETIME
+}
+
+entity "calculations" as calculations {
+  * id : INTEGER <<PK>>
+  --
+  parent_id : INTEGER <<FK, nullable>>
+  user_id : INTEGER <<FK, nullable>>
+  * expression : TEXT
+  * breakdown : TEXT
+  * result_value : VARCHAR(64)
+  result_numeric : FLOAT <<nullable>>
+  * operation_type : VARCHAR(32)
+  * created_at : DATETIME
+}
+
+entity "words" as words {
+  * id : INTEGER <<PK>>
+  --
+  * word : VARCHAR(255) <<UNIQUE>>
+  * weight : INTEGER
+  * length : INTEGER
+  * count : INTEGER
+  * created_at : DATETIME
+}
+
+entity "calculation_words" as calculation_words {
+  * id : INTEGER <<PK>>
+  --
+  * calculation_id : INTEGER <<FK>>
+  * word_id : INTEGER <<FK>>
+  * position : INTEGER
+}
+
+users ||--o{ calculations : user_id
+calculations o|--o{ calculations : parent_id
+calculations ||--o{ calculation_words : calculation_id
+words ||--o{ calculation_words : word_id
+@enduml
