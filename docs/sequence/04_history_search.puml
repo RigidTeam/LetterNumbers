@@ -1,0 +1,88 @@
+@startuml 04_history_search
+autonumber
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 140
+
+title Буквоцифры — история, база слов, поиск
+
+actor "Пользователь" as User
+participant "Клиент\n(UI)" as UI
+participant "API-шлюз" as API
+participant "Аутентификация" as Auth
+participant "Поиск" as Search
+participant "Хранилище\n(слова, история)" as Store
+database "БД" as DB
+
+== История вычислений ==
+
+User -> UI : Открывает историю
+UI -> API : GET /history/calculations?limit=50 + Bearer
+API -> Auth : проверить токен
+Auth --> API : user
+API -> Store : list_calculations(limit, user_id)
+Store -> DB : SELECT calculations\nWHERE user_id = ?\nORDER BY id DESC LIMIT ?
+DB --> Store : rows
+Store --> API : список
+API --> UI : 200
+UI --> User : Таблица истории
+
+== База слов ==
+
+User -> UI : Открывает базу слов
+UI -> API : GET /history/words?limit=1000&offset=0 + Bearer
+API -> Auth : проверить токен
+Auth --> API : user
+API -> Store : list_words(limit, offset)
+Store -> DB : SELECT words\nORDER BY count DESC, id DESC\nLIMIT ? OFFSET ?
+DB --> Store : rows
+Store --> API : список
+API --> UI : 200
+UI -> UI : Если пачка полная —\nзапросить следующую
+UI --> User : Таблица слов
+
+== Поиск по числу или слову ==
+
+User -> UI : Вводит «47» или «Саша»
+UI -> API : GET /history/words/find?q=... + Bearer
+API -> Auth : проверить токен
+Auth --> API : user
+API -> Search : find_by_number_or_word(q)
+alt q — число
+    Search -> Store : find_by_weight(int(q))
+    Store -> DB : SELECT words WHERE weight = ?
+    DB --> Store : rows
+else q — слово
+    Search -> Store : найти слово
+    Store -> DB : SELECT word WHERE word = ?
+    DB --> Store : word | none
+    alt Слово найдено
+        Search -> Store : find_by_weight(word.weight)
+        Store -> DB : SELECT words WHERE weight = ?
+        DB --> Store : rows
+    else Слова нет
+        Search -> Search : посчитать вес слова
+        Search -> Store : find_by_weight(weight)
+        Store -> DB : SELECT words WHERE weight = ?
+        DB --> Store : rows
+    end
+end
+Search --> API : список
+API --> UI : 200
+UI --> User : Найденные слова
+
+== Гибкая выборка ==
+
+User -> UI : Задаёт фильтры\n(вес, длина, сортировка, порядок)
+UI -> API : POST /history/words/search\n{фильтры} + Bearer
+API -> Auth : проверить токен
+Auth --> API : user
+API -> Search : search(filters)
+Search -> Store : применить фильтры
+Store -> DB : SELECT words\nWHERE weight BETWEEN ? AND ?\nAND length BETWEEN ? AND ?\nORDER BY ? ? LIMIT ? OFFSET ?
+DB --> Store : rows
+Store --> API : список
+API --> UI : 200
+UI --> User : Отфильтрованная таблица
+
+@enduml

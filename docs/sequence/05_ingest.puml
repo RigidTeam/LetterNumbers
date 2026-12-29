@@ -1,0 +1,52 @@
+@startuml 05_ingest
+autonumber
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 140
+
+title Буквоцифры — загрузка текста (ingest)
+
+actor "Пользователь" as User
+participant "Клиент\n(UI)" as UI
+participant "API-шлюз" as API
+participant "Аутентификация" as Auth
+participant "Загрузка\n(ingest)" as Ingest
+participant "Хранилище\n(слова)" as Store
+database "БД" as DB
+
+User -> UI : Выбирает файл .txt/.csv\nили вставляет текст
+UI -> UI : Декодировать байты\n(UTF-8 / cp1251)
+UI -> UI : Разбить текст на части\n(по границам строк, ~200 тыс. символов)
+UI -> UI : Показать индикатор прогресса
+
+loop по каждой части
+    UI -> API : POST /ingest/text\n{text: chunk} + Bearer
+    API -> Auth : проверить токен
+    Auth --> API : user | 401
+    alt 401
+        API --> UI : 401
+        UI -> UI : Сбросить сессию
+        UI --> User : Форма входа
+    else Пользователь найден
+        API -> Ingest : ingest_text(chunk)
+        Ingest -> Ingest : построчно читать текст
+        Ingest -> Ingest : выделить токены\n(серии букв/цифр)
+        Ingest -> Ingest : отбросить не русские,\nслишком длинные
+        Ingest -> Ingest : накопить счётчик слов
+        Ingest -> Ingest : для каждого слова —\nпосчитать вес
+        Ingest -> Store : записать пачку слов
+        Store -> DB : SELECT существующие слова
+        DB --> Store : existing
+        Store -> DB : INSERT новых\nUPDATE count существующих
+        Store -> DB : COMMIT
+        DB --> Store : ok
+        Ingest --> API : {total, new, skipped}
+        API --> UI : 200
+        UI -> UI : Обновить прогресс
+        UI -> UI : Накопить итоги
+    end
+end
+
+UI --> User : Итоги загрузки:\nобработано / новых / отброшено
+
+@enduml

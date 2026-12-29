@@ -1,0 +1,87 @@
+@startuml 02_auth
+autonumber
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 140
+
+title Буквоцифры — регистрация и вход (проектный уровень)
+
+actor "Пользователь" as User
+participant "Клиент\n(UI)" as UI
+participant "API-шлюз" as API
+participant "Аутентификация" as Auth
+participant "Хранилище\nпользователей" as Store
+database "БД" as DB
+
+User -> UI : Открывает приложение
+UI -> UI : Проверить наличие токена в сессии
+alt Токена нет
+    UI --> User : Форма входа / регистрации
+else Токен есть
+    UI -> API : GET /auth/me
+    API -> Auth : проверить токен
+    Auth -> Store : загрузить пользователя
+    Store -> DB : SELECT user
+    DB --> Store : user
+    Auth --> API : user | 401
+    API --> UI : 200 | 401
+    UI --> User : Основной экран | форма входа
+end
+
+== Регистрация ==
+
+User -> UI : Вводит логин, пароль, повтор
+UI -> UI : Проверить совпадение паролей
+alt Пароли не совпадают
+    UI --> User : Сообщение об ошибке
+else Совпадают
+    UI -> API : POST /auth/register {username, password}
+    API -> Auth : register
+    Auth -> Auth : нормализовать логин,\nпроверить формат
+    Auth -> Store : проверить, занят ли логин
+    Store -> DB : SELECT user
+    DB --> Store : user | none
+    alt Логин занят
+        Auth --> API : 409 Conflict
+        API --> UI : 409
+        UI --> User : «Логин уже занят»
+    else Логин свободен
+        Auth -> Auth : хешировать пароль
+        Auth -> Store : создать пользователя
+        Store -> DB : INSERT user
+        DB --> Store : user
+        Auth --> API : 201 UserPublic
+        API --> UI : 201
+        UI -> API : POST /auth/login
+        API -> Auth : login
+        Auth -> Auth : проверить пароль,\nсоздать токен
+        Auth --> API : 200 Token
+        API --> UI : 200
+        UI -> UI : Сохранить токен в сессии
+        UI --> User : Основной экран
+    end
+end
+
+== Вход ==
+
+User -> UI : Вводит логин/пароль
+UI -> API : POST /auth/login
+API -> Auth : login
+Auth -> Store : найти пользователя
+Store -> DB : SELECT user
+DB --> Store : user | none
+Auth -> Auth : проверить пароль\n(для несуществующего — фиктивная проверка)
+alt Неверный логин или пароль
+    Auth --> API : 401
+    API --> UI : 401
+    UI --> User : «Неверный логин или пароль»
+else Верно
+    Auth -> Auth : создать токен
+    Auth --> API : 200 Token
+    API --> UI : 200
+    UI -> UI : Сохранить токен в сессии
+    UI -> UI : Перерисовать экран
+    UI --> User : Основной экран
+end
+
+@enduml
